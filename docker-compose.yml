@@ -98,6 +98,8 @@ services:
   authenticator:
     restart: unless-stopped
     image: 'ghcr.io/microrealestate/microrealestate/authenticator:${MRE_VERSION:-latest}'
+    env_file:
+    - .env
     environment:
       NODE_ENV: production
       PORT: 8000

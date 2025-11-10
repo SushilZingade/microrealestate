@@ -1,0 +1,289 @@
+name: microrealestate
+services:
+  api:
+    depends_on:
+      emailer:
+        condition: service_started
+        required: true
+      mongo:
+        condition: service_started
+        required: true
+      pdfgenerator:
+        condition: service_started
+        required: true
+    environment:
+      ACCESS_TOKEN_SECRET: access_token_secret
+      CIPHER_IV_KEY: cypher_iv_key
+      CIPHER_KEY: cipher_key
+      EMAILER_URL: http://emailer:8400/emailer
+      LOGGER_LEVEL: info
+      MONGO_URL: mongodb://mongo/mredb
+      NODE_ENV: production
+      PDFGENERATOR_URL: http://pdfgenerator:8300/pdfgenerator
+      PORT: "8200"
+      RESTORE_DB: "false"
+    expose:
+      - "8200"
+    image: ghcr.io/microrealestate/microrealestate/api:latest
+    networks:
+      net: null
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: C:\Users\SushilZingade\microrealestate\backup
+        target: /usr/app/backup
+        bind:
+          create_host_path: true
+  authenticator:
+    depends_on:
+      emailer:
+        condition: service_started
+        required: true
+      mongo:
+        condition: service_started
+        required: true
+      redis:
+        condition: service_started
+        required: true
+    environment:
+      ACCESS_TOKEN_SECRET: access_token_secret
+      APP_DOMAIN: localhost
+      APP_PROTOCOL: http
+      APPCREDZ_TOKEN_SECRET: appcredz_token_secret
+      EMAILER_URL: http://emailer:8400/emailer
+      LOGGER_LEVEL: info
+      MONGO_URL: mongodb://mongo/mredb
+      NODE_ENV: production
+      PORT: "8000"
+      REDIS_PASSWORD: redis_password
+      REDIS_URL: redis://redis
+      REFRESH_TOKEN_SECRET: refresh_token_secret
+      RESET_TOKEN_SECRET: reset_token_secret
+      SIGNUP: "true"
+    expose:
+      - "8000"
+    image: ghcr.io/microrealestate/microrealestate/authenticator:latest
+    networks:
+      net: null
+    restart: unless-stopped
+  emailer:
+    depends_on:
+      mongo:
+        condition: service_started
+        required: true
+      pdfgenerator:
+        condition: service_started
+        required: true
+    environment:
+      ACCESS_TOKEN_SECRET: access_token_secret
+      ALLOW_SENDING_EMAILS: "true"
+      CIPHER_IV_KEY: cypher_iv_key
+      CIPHER_KEY: cipher_key
+      EMAIL_BCC: ""
+      EMAIL_FROM: sample@gmail.com
+      EMAIL_REPLY_TO: sample@gmail.com
+      GMAIL_APP_PASSWORD: gmail_password
+      GMAIL_EMAIL: sample@gmail.com
+      LANDLORD_APP_URL: http://localhost:8080/landlord
+      LOGGER_LEVEL: info
+      MAILGUN_API_KEY: ""
+      MAILGUN_DOMAIN: ""
+      MONGO_URL: mongodb://mongo/mredb
+      NODE_ENV: production
+      PDFGENERATOR_URL: http://pdfgenerator:8300/pdfgenerator
+      PORT: "8400"
+      SMTP_PASSWORD: ""
+      SMTP_PORT: ""
+      SMTP_SECURE: ""
+      SMTP_SERVER: ""
+      SMTP_USERNAME: ""
+      TENANT_APP_URL: http://localhost:8080/tenant
+    expose:
+      - "8400"
+    image: ghcr.io/microrealestate/microrealestate/emailer:latest
+    networks:
+      net: null
+    restart: unless-stopped
+  gateway:
+    depends_on:
+      api:
+        condition: service_started
+        required: true
+      authenticator:
+        condition: service_started
+        required: true
+      emailer:
+        condition: service_started
+        required: true
+      pdfgenerator:
+        condition: service_started
+        required: true
+      tenantapi:
+        condition: service_started
+        required: true
+    environment:
+      API_URL: http://api:8200/api/v2
+      APP_DOMAIN: localhost:8080
+      AUTHENTICATOR_URL: http://authenticator:8000
+      CORS_ENABLED: "true"
+      EMAILER_URL: http://emailer:8400/emailer
+      EXPOSE_FRONTENDS: "true"
+      LANDLORD_BASE_PATH: /landlord
+      LANDLORD_FRONTEND_URL: http://landlord-frontend:8180
+      LOGGER_LEVEL: info
+      NODE_ENV: production
+      PDFGENERATOR_URL: http://pdfgenerator:8300/pdfgenerator
+      PORT: "8080"
+      TENANT_API_URL: http://tenantapi:8250/tenantapi
+      TENANT_BASE_PATH: /tenant
+      TENANT_FRONTEND_URL: http://tenant-frontend:8190
+    image: ghcr.io/microrealestate/microrealestate/gateway:latest
+    networks:
+      net: null
+    ports:
+      - mode: ingress
+        target: 8080
+        published: "8080"
+        protocol: tcp
+    restart: unless-stopped
+  landlord-frontend:
+    depends_on:
+      gateway:
+        condition: service_started
+        required: true
+    environment:
+      BASE_PATH: /landlord
+      CORS_ENABLED: "true"
+      DOCKER_GATEWAY_URL: http://gateway:8080
+      GATEWAY_URL: http://localhost:8080
+      NODE_ENV: production
+      PORT: "8180"
+      SIGNUP: "true"
+    expose:
+      - "8180"
+    image: ghcr.io/microrealestate/microrealestate/landlord-frontend:latest
+    networks:
+      net: null
+    restart: unless-stopped
+  mongo:
+    command:
+      - --quiet
+      - --logpath
+      - /dev/null
+    environment:
+      MONGO_PORT: "27017"
+    expose:
+      - "27017"
+    image: mongo:7
+    networks:
+      net: null
+    volumes:
+      - type: bind
+        source: C:\Users\SushilZingade\microrealestate\data\mongodb
+        target: /data/db
+        bind:
+          create_host_path: true
+      - type: bind
+        source: C:\Users\SushilZingade\microrealestate\backup
+        target: /backup
+        bind:
+          create_host_path: true
+  pdfgenerator:
+    depends_on:
+      mongo:
+        condition: service_started
+        required: true
+    environment:
+      ACCESS_TOKEN_SECRET: access_token_secret
+      CIPHER_IV_KEY: cypher_iv_key
+      CIPHER_KEY: cipher_key
+      LOGGER_LEVEL: info
+      MONGO_URL: mongodb://mongo/mredb
+      NODE_ENV: production
+      PORT: "8300"
+      UPLOAD_MAX_SIZE: "2000000000"
+    expose:
+      - "8300"
+    image: ghcr.io/microrealestate/microrealestate/pdfgenerator:latest
+    networks:
+      net: null
+    restart: unless-stopped
+  redis:
+    command:
+      - sh
+      - -c
+      - docker-entrypoint.sh --requirepass redis_password --loglevel warning
+    environment:
+      REDIS_PORT: "6379"
+    expose:
+      - "6379"
+    image: redis:7.4-bookworm
+    networks:
+      net: null
+    volumes:
+      - type: bind
+        source: C:\Users\SushilZingade\microrealestate\data\redis
+        target: /data
+        bind:
+          create_host_path: true
+  reverse-proxy:
+    profiles:
+      - ""
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - http://:8080
+      - --to
+      - gateway:8080
+    image: caddy:latest
+    networks:
+      net: null
+    ports:
+      - mode: ingress
+        target: 8080
+        published: "8080"
+        protocol: tcp
+      - mode: ingress
+        target: 443
+        published: "443"
+        protocol: tcp
+  tenant-frontend:
+    depends_on:
+      gateway:
+        condition: service_started
+        required: true
+    environment:
+      BASE_PATH: /tenant
+      CORS_ENABLED: "true"
+      DOCKER_GATEWAY_URL: http://gateway:8080
+      GATEWAY_URL: http://localhost:8080
+      NODE_ENV: production
+      PORT: "8190"
+    expose:
+      - "8190"
+    image: ghcr.io/microrealestate/microrealestate/tenant-frontend:latest
+    networks:
+      net: null
+    restart: unless-stopped
+  tenantapi:
+    depends_on:
+      mongo:
+        condition: service_started
+        required: true
+    environment:
+      ACCESS_TOKEN_SECRET: access_token_secret
+      LOGGER_LEVEL: info
+      MONGO_URL: mongodb://mongo/mredb
+      NODE_ENV: production
+      PORT: "8250"
+    expose:
+      - "8250"
+    image: ghcr.io/microrealestate/microrealestate/tenantapi:latest
+    networks:
+      net: null
+    restart: unless-stopped
+networks:
+  net:
+    name: microrealestate_net
+    driver: bridge
